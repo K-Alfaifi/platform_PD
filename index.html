@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PD Dashboard — Aramco Digital</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,sans-serif;background:#f0f4f8;color:#1a2332}
+
+/* ── SIDEBAR ── */
+.sidebar{width:240px;background:#003D6B;padding:16px 10px;position:fixed;height:100vh;overflow-y:auto;box-shadow:4px 0 16px rgba(0,0,0,0.15);z-index:100}
+.sidebar-brand{margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,0.1)}
+.sidebar-brand h1{color:#fff;font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px;margin-bottom:3px}
+.sidebar-brand p{color:rgba(255,255,255,0.6);font-size:11px}
+.nav-section{font-size:10px;font-weight:700;letter-spacing:.07em;color:rgba(255,255,255,0.4);padding:12px 10px 6px;text-transform:uppercase}
+.nav-btn{display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;border:none;background:transparent;color:rgba(255,255,255,0.75);border-radius:8px;font-weight:500;cursor:pointer;transition:all .2s;font-size:13px;text-align:left;margin-bottom:2px}
+.nav-btn:hover{background:rgba(255,255,255,0.1);color:#fff}
+.nav-btn.active{background:rgba(255,255,255,0.15);color:#fff;font-weight:600}
+.nav-btn i{width:16px;text-align:center;font-size:13px}
+.sidebar-qs{margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.1)}
+.qs-label{font-size:10px;font-weight:700;letter-spacing:.07em;color:rgba(255,255,255,0.4);margin-bottom:10px;text-transform:uppercase}
+.qs-card{background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.1);padding:12px;border-radius:8px;margin-bottom:8px}
+.qs-card-label{color:rgba(255,255,255,0.7);font-size:11px;margin-bottom:4px}
+.qs-card-val{color:#fff;font-size:20px;font-weight:700;line-height:1}
+.qs-card-sub{font-size:10px;margin-top:3px}
+
+/* upload banner */
+.upload-banner{background:#fff;border:2px dashed #c5d0de;border-radius:12px;padding:20px 24px;display:flex;align-items:center;gap:16px;margin-bottom:20px;cursor:pointer;transition:border-color .2s}
+.upload-banner:hover{border-color:#0077B6}
+.upload-banner i{font-size:24px;color:#0077B6}
+.upload-banner-text h3{font-size:14px;font-weight:600;color:#1a2332;margin-bottom:2px}
+.upload-banner-text p{font-size:12px;color:#6C757D}
+.upload-btn{margin-left:auto;padding:8px 18px;background:#0077B6;color:#fff;border:none;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap}
+.data-source-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:20px;font-size:11px;font-weight:600;margin-left:auto}
+.data-source-chip.sample{background:#FFF3CD;color:#856404}
+.data-source-chip.live{background:#D4EDDA;color:#155724}
+
+/* ── MAIN ── */
+.main{margin-left:240px;padding:20px 24px;min-height:100vh}
+.tab-content{display:none;animation:fadeIn .25s ease}
+.tab-content.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* page header */
+.page-hdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px}
+.page-hdr h2{font-size:22px;font-weight:700;color:#003D6B;margin-bottom:3px}
+.page-hdr p{font-size:13px;color:#6C757D}
+
+/* KPI strip */
+.kpi-row{display:grid;gap:14px;margin-bottom:20px}
+.kpi-row.cols4{grid-template-columns:repeat(4,1fr)}
+.kpi-row.cols3{grid-template-columns:repeat(3,1fr)}
+.kpi-row.cols5{grid-template-columns:repeat(5,1fr)}
+.kpi{background:#fff;border-radius:12px;padding:16px 18px;box-shadow:0 2px 8px rgba(0,0,0,0.06);border-top:3px solid #e9ecef;position:relative;overflow:hidden}
+.kpi.blue  {border-top-color:#0077B6}
+.kpi.green {border-top-color:#22c55e}
+.kpi.amber {border-top-color:#f59e0b}
+.kpi.red   {border-top-color:#ef4444}
+.kpi.teal  {border-top-color:#0d9488}
+.kpi-label{font-size:11px;font-weight:600;color:#6C757D;letter-spacing:.05em;text-transform:uppercase;margin-bottom:8px}
+.kpi-val{font-size:28px;font-weight:700;color:#003D6B;line-height:1;margin-bottom:4px}
+.kpi.blue  .kpi-val{color:#0077B6}
+.kpi.green .kpi-val{color:#15803d}
+.kpi.amber .kpi-val{color:#92400e}
+.kpi.red   .kpi-val{color:#b91c1c}
+.kpi.teal  .kpi-val{color:#0d9488}
+.kpi-sub{font-size:11px;color:#9ca3af}
+
+/* card */
+.card{background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 8px rgba(0,0,0,0.06);margin-bottom:18px}
+.card-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.card-title{font-size:14px;font-weight:700;color:#003D6B;display:flex;align-items:center;gap:8px}
+.card-title i{font-size:14px;color:#0077B6}
+
+/* filter bar */
+.filter-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.filter-btn{padding:6px 16px;border-radius:20px;border:1.5px solid #d1d5db;background:#fff;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;color:#374151}
+.filter-btn:hover{border-color:#0077B6;color:#0077B6}
+.filter-btn.active{background:#003D6B;border-color:#003D6B;color:#fff}
+
+/* ── PRODUCT CARDS ── */
+.products-grid{display:flex;flex-direction:column;gap:14px}
+.prod-card{background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.06);overflow:hidden;border-left:4px solid #e9ecef;transition:box-shadow .2s}
+.prod-card:hover{box-shadow:0 4px 16px rgba(0,0,0,0.12)}
+.prod-card.priority-high  {border-left-color:#ef4444}
+.prod-card.priority-medium{border-left-color:#f59e0b}
+.prod-card.priority-low   {border-left-color:#22c55e}
+.prod-body{padding:18px 20px}
+.prod-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
+.prod-name{font-size:16px;font-weight:700;color:#003D6B;margin-bottom:4px}
+.prod-desc{font-size:12px;color:#6C757D;line-height:1.4}
+.prod-meta{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid #f0f4f8}
+.prod-meta-item label{font-size:10px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:3px}
+.prod-meta-item span{font-size:13px;font-weight:600;color:#374151}
+.prod-meta-item .red{color:#dc2626}
+.prog-wrap{margin:10px 0}
+.prog-label{display:flex;justify-content:space-between;margin-bottom:5px}
+.prog-label span:first-child{font-size:12px;color:#6C757D}
+.prog-label span:last-child{font-size:13px;font-weight:700;color:#0077B6}
+.prog-track{height:8px;background:#e9ecef;border-radius:6px;overflow:hidden}
+.prog-fill{height:8px;border-radius:6px;background:linear-gradient(90deg,#0077B6,#003D6B);transition:width .6s ease}
+.prod-footer{display:flex;align-items:center;justify-content:space-between;padding:10px 20px;background:#f8fafc;border-top:1px solid #f0f4f8}
+.prod-lead{font-size:12px;color:#6C757D;display:flex;align-items:center;gap:6px}
+.prod-lead i{color:#0077B6}
+.btn-view{padding:6px 16px;background:#003D6B;color:#fff;border:none;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;transition:background .2s}
+.btn-view:hover{background:#0077B6}
+
+/* badge */
+.badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:4px;font-size:11px;font-weight:700;white-space:nowrap}
+.badge-pilot   {background:#D4EDDA;color:#155724}
+.badge-validation{background:#FFF3CD;color:#856404}
+.badge-scale-up{background:#CCE5FF;color:#004085}
+.badge-unknown {background:#F8D7DA;color:#721C24}
+.badge-development{background:#E2E3E5;color:#383d41}
+.badge-commercial{background:#D1ECF1;color:#0c5460}
+.badge-cancelled{background:#f3f4f6;color:#6b7280}
+.badge-high   {background:#F8D7DA;color:#721C24}
+.badge-medium {background:#FFF3CD;color:#856404}
+.badge-low    {background:#D4EDDA;color:#155724}
+.badge-on-track    {background:#D4EDDA;color:#155724}
+.badge-at-risk     {background:#FFF3CD;color:#856404}
+.badge-overdue     {background:#F8D7DA;color:#721C24}
+.badge-not-started {background:#E2E3E5;color:#383d41}
+.badge-done        {background:#D4EDDA;color:#155724}
+.badge-upcoming    {background:#E8F4FD;color:#004085}
+.badge-monitoring  {background:#FFF3CD;color:#856404}
+.badge-open        {background:#F8D7DA;color:#721C24}
+.badge-closed      {background:#D4EDDA;color:#155724}
+.badge-critical    {background:#721C24;color:#fff}
+
+/* ── MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:1000;display:none;align-items:center;justify-content:center;padding:20px}
+.modal-overlay.open{display:flex}
+.modal{background:#fff;border-radius:16px;width:100%;max-width:680px;max-height:88vh;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,0.3)}
+.modal-hdr{padding:20px 24px;border-bottom:1px solid #e9ecef;display:flex;align-items:flex-start;justify-content:space-between;background:#003D6B}
+.modal-hdr h3{font-size:18px;font-weight:700;color:#fff;margin-bottom:3px}
+.modal-hdr p{font-size:12px;color:rgba(255,255,255,0.7)}
+.modal-close{background:rgba(255,255,255,0.15);border:none;color:#fff;width:30px;height:30px;border-radius:6px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.modal-body{padding:24px;overflow-y:auto}
+.modal-section{margin-bottom:20px}
+.modal-section h4{font-size:12px;font-weight:700;color:#6C757D;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #f0f4f8}
+.modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.modal-field label{font-size:11px;color:#9ca3af;font-weight:600;text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:3px}
+.modal-field span{font-size:13px;color:#1a2332;font-weight:500}
+.milestone-item{display:flex;align-items:center;gap:10px;padding:10px;border-radius:8px;background:#f8fafc;margin-bottom:8px}
+.milestone-item:last-child{margin-bottom:0}
+.ms-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.ms-info{flex:1}
+.ms-name{font-size:13px;font-weight:600;color:#1a2332;margin-bottom:2px}
+.ms-date{font-size:11px;color:#6C757D}
+.ms-notes{font-size:11px;color:#9ca3af;margin-top:2px}
+.stage-pipeline{display:flex;align-items:center;gap:0;flex-wrap:wrap;margin-top:8px}
+.stage-step{padding:6px 14px;font-size:12px;font-weight:600;background:#f0f4f8;color:#6C757D;border-radius:0;position:relative}
+.stage-step:first-child{border-radius:6px 0 0 6px}
+.stage-step:last-child{border-radius:0 6px 6px 0}
+.stage-step.current{background:#003D6B;color:#fff}
+.stage-step.done{background:#D4EDDA;color:#155724}
+.stage-arrow{color:#d1d5db;font-size:10px;padding:0 2px}
+
+/* ── TABLES ── */
+.data-table{width:100%;border-collapse:collapse;font-size:13px}
+.data-table th{background:#f8fafc;padding:10px 12px;text-align:left;font-size:11px;font-weight:700;color:#6C757D;text-transform:uppercase;letter-spacing:.04em;border-bottom:2px solid #e9ecef;white-space:nowrap}
+.data-table td{padding:11px 12px;border-bottom:1px solid #f0f4f8;color:#374151;vertical-align:middle}
+.data-table tr:hover td{background:#f8fafc}
+
+/* ── TWO COL ── */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:18px}
+
+/* ── DARK SECTIONS (Command + Team) ── */
+#command-view-content,
+#team-accountability-content{background:#0f1117;min-height:calc(100vh - 40px);border-radius:12px;padding:24px;color:#e8eaf0}
+.dk-hdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px}
+.dk-title{display:flex;align-items:center;gap:10px;margin-bottom:3px}
+.dk-title h2{font-size:20px;font-weight:700;color:#e8eaf0;margin:0}
+.dk-icon{width:32px;height:32px;border-radius:8px;background:rgba(59,130,246,.15);border:1px solid rgba(59,130,246,.25);display:flex;align-items:center;justify-content:center;color:#3b82f6;font-size:15px}
+.dk-sub{font-size:12px;color:#7c82a0}
+.dk-kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.dk-kpi{background:#181c27;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:16px;position:relative;overflow:hidden}
+.dk-kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;border-radius:10px 10px 0 0}
+.dk-kpi.d-red::before{background:#ef4444}.dk-kpi.d-amber::before{background:#f59e0b}
+.dk-kpi.d-green::before{background:#22c55e}.dk-kpi.d-blue::before{background:#3b82f6}
+.dk-kpi-label{font-size:10px;font-weight:600;color:#7c82a0;letter-spacing:.07em;text-transform:uppercase;margin-bottom:6px}
+.dk-kpi-val{font-size:24px;font-weight:700;line-height:1;margin-bottom:4px}
+.dk-kpi.d-red .dk-kpi-val{color:#ef4444}.dk-kpi.d-amber .dk-kpi-val{color:#f59e0b}
+.dk-kpi.d-green .dk-kpi-val{color:#22c55e}.dk-kpi.d-blue .dk-kpi-val{color:#3b82f6}
+.dk-kpi-sub{font-size:11px;color:#4a5068}
+.dk-card{background:#181c27;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:16px;margin-bottom:14px}
+.dk-card-title{font-size:11px;font-weight:700;color:#e8eaf0;letter-spacing:.05em;text-transform:uppercase;display:flex;align-items:center;gap:7px;margin-bottom:12px}
+.dk-2col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.dk-badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px;white-space:nowrap;border:1px solid}
+.dk-badge.red  {background:rgba(239,68,68,.1);color:#ef4444;border-color:rgba(239,68,68,.25)}
+.dk-badge.amber{background:rgba(245,158,11,.1);color:#f59e0b;border-color:rgba(245,158,11,.25)}
+.dk-badge.green{background:rgba(34,197,94,.1);color:#22c55e;border-color:rgba(34,197,94,.25)}
+.dk-badge.blue {background:rgba(59,130,246,.1);color:#3b82f6;border-color:rgba(59,130,246,.25)}
+.dk-badge.gray {background:rgba(255,255,255,.05);color:#7c82a0;border-color:rgba(255,255,255,.1)}
+.dk-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.dk-row:last-child{border-bottom:none;padding-bottom:0}
+.dk-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.dk-dot.red{background:#ef4444;box-shadow:0 0 5px rgba(239,68,68,.5)}
+.dk-dot.amber{background:#f59e0b;box-shadow:0 0 5px rgba(245,158,11,.5)}
+.dk-dot.green{background:#22c55e;box-shadow:0 0 5px rgba(34,197,94,.5)}
+.dk-dot.gray{background:#4a5068}
+.dk-alert{display:flex;align-items:flex-start;gap:10px;padding:11px 13px;border-radius:6px;margin-bottom:10px;border-left:3px solid}
+.dk-alert:last-child{margin-bottom:0}
+.dk-alert.red{background:rgba(239,68,68,.1);border-color:#ef4444}
+.dk-alert.amber{background:rgba(245,158,11,.1);border-color:#f59e0b}
+.dk-alert i{font-size:14px;flex-shrink:0;padding-top:1px}
+.dk-alert.red i{color:#ef4444}.dk-alert.amber i{color:#f59e0b}
+.dk-alert-title{font-size:12px;font-weight:700;margin-bottom:3px}
+.dk-alert.red .dk-alert-title{color:#ef4444}.dk-alert.amber .dk-alert-title{color:#f59e0b}
+.dk-alert-body{font-size:12px;color:#7c82a0;line-height:1.45}
+.dk-avatar{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;border:1.5px solid transparent}
+.dk-avatar.blue{background:rgba(59,130,246,.15);color:#3b82f6;border-color:rgba(59,130,246,.3)}
+.dk-avatar.green{background:rgba(34,197,94,.15);color:#22c55e;border-color:rgba(34,197,94,.3)}
+.dk-avatar.red{background:rgba(239,68,68,.15);color:#ef4444;border-color:rgba(239,68,68,.3)}
+.dk-avatar.amber{background:rgba(245,158,11,.15);color:#f59e0b;border-color:rgba(245,158,11,.3)}
+.dk-avatar.gray{background:rgba(255,255,255,.05);color:#7c82a0;border-color:rgba(255,255,255,.1)}
+.dk-chip{font-size:10px;font-weight:700;padding:3px 9px;border-radius:4px;white-space:nowrap;border:1px solid;flex-shrink:0}
+.dk-chip.ok{background:rgba(34,197,94,.1);color:#22c55e;border-color:rgba(34,197,94,.25)}
+.dk-chip.warn{background:rgba(245,158,11,.1);color:#f59e0b;border-color:rgba(245,158,11,.25)}
+.dk-chip.danger{background:rgba(239,68,68,.1);color:#ef4444;border-color:rgba(239,68,68,.25)}
+.dk-chip.info{background:rgba(59,130,246,.1);color:#3b82f6;border-color:rgba(59,130,246,.25)}
+.dk-chip.gray{background:rgba(255,255,255,.05);color:#7c82a0;border-color:rgba(255,255,255,.1)}
+.dk-prog-track{height:3px;background:#1e2334;border-radius:2px;overflow:hidden;margin-top:5px}
+.dk-prog-fill{height:3px;border-radius:2px;transition:width .6s ease}
+.dk-bar-track{flex:1;height:5px;background:#1e2334;border-radius:3px;overflow:hidden}
+.dk-bar-fill{height:5px;border-radius:3px;transition:width .7s ease}
+.dk-qa-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dk-qa-btn{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid rgba(255,255,255,.07);border-radius:6px;background:#1e2334;cursor:pointer;font-size:12px;font-weight:600;color:#e8eaf0;transition:all .15s}
+.dk-qa-btn:hover{border-color:rgba(255,255,255,.15);background:rgba(255,255,255,.04)}
+.dk-qa-icon{width:26px;height:26px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+.dk-qa-icon.red{background:rgba(239,68,68,.15);color:#ef4444}
+.dk-qa-icon.blue{background:rgba(59,130,246,.15);color:#3b82f6}
+.dk-qa-icon.green{background:rgba(34,197,94,.15);color:#22c55e}
+.dk-qa-icon.amber{background:rgba(245,158,11,.15);color:#f59e0b}
+.dk-divider{font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#4a5068;margin:14px 0 10px;padding-top:12px;border-top:1px solid rgba(255,255,255,.06)}
+.dk-act-icon{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.dk-act-icon.red{background:rgba(239,68,68,.15);color:#ef4444}
+.dk-act-icon.green{background:rgba(34,197,94,.15);color:#22c55e}
+.dk-act-icon.amber{background:rgba(245,158,11,.15);color:#f59e0b}
+.dk-act-icon.blue{background:rgba(59,130,246,.15);color:#3b82f6}
+
+/* ── CHART containers ── */
+.chart-wrap{position:relative;height:260px}
+
+/* ── RISK MATRIX ── */
+.risk-matrix{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.risk-cell{border-radius:8px;padding:12px;min-height:80px}
+.risk-cell.low{background:#D4EDDA}
+.risk-cell.medium{background:#FFF3CD}
+.risk-cell.high{background:#F8D7DA}
+.risk-cell.critical{background:#721C24;color:#fff}
+.risk-cell-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;opacity:.7}
+.risk-cell-items{display:flex;flex-direction:column;gap:3px}
+.risk-cell-item{font-size:11px;font-weight:600;padding:2px 6px;border-radius:3px;background:rgba(0,0,0,.08)}
+.risk-cell.critical .risk-cell-item{background:rgba(255,255,255,.15);color:#fff}
+
+/* financials */
+.fin-bar-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.fin-bar-label{font-size:12px;color:#374151;min-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fin-bar-track{flex:1;height:8px;background:#f0f4f8;border-radius:4px;overflow:hidden;position:relative}
+.fin-bar-approved{position:absolute;height:8px;border-radius:4px;background:#e9ecef}
+.fin-bar-spend{position:absolute;height:8px;border-radius:4px}
+.fin-pct{font-size:11px;color:#6C757D;min-width:36px;text-align:right;font-weight:600}
+
+/* empty state */
+.empty{text-align:center;padding:60px 20px;color:#9ca3af}
+.empty i{font-size:40px;margin-bottom:12px;display:block;opacity:.4}
+.empty p{font-size:14px}
+
+/* search */
+.search-wrap{position:relative;flex:1;max-width:320px}
+.search-wrap i{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#9ca3af;font-size:13px}
+.search-input{width:100%;padding:8px 12px 8px 32px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;outline:none;transition:border-color .2s}
+.search-input:focus{border-color:#0077B6}
+
+/* decision triggers */
+.trigger-item{display:flex;align-items:flex-start;gap:14px;padding:14px;border-radius:10px;margin-bottom:10px;border:1px solid}
+.trigger-item.critical{background:#fff5f5;border-color:#fca5a5}
+.trigger-item.high{background:#fffbeb;border-color:#fcd34d}
+.trigger-item.medium{background:#eff6ff;border-color:#93c5fd}
+.trigger-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.trigger-item.critical .trigger-icon{background:#fee2e2;color:#dc2626}
+.trigger-item.high .trigger-icon{background:#fef3c7;color:#d97706}
+.trigger-item.medium .trigger-icon{background:#dbeafe;color:#2563eb}
+.trigger-title{font-size:14px;font-weight:700;color:#1a2332;margin-bottom:3px}
+.trigger-meta{font-size:12px;color:#6C757D;margin-bottom:5px}
+.trigger-action{font-size:12px;font-weight:600;color:#0077B6}
+</style>
+</head>
+<body>
+<div style="display:flex">
+
+<!-- ═══ SIDEBAR ═══ -->
+<div class="sidebar">
+  <div class="sidebar-brand">
+    <h1><i class="fas fa-chart-line"></i> PD Dashboard</h1>
+    <p>Management Decision Support</p>
+  </div>
+  <div class="nav-section">Navigation</div>
+  <button onclick="switchTab('overview')"            id="nav-overview"            class="nav-btn active"><i class="fas fa-th-large"></i> Overview</button>
+  <button onclick="switchTab('product-portfolio')"   id="nav-product-portfolio"   class="nav-btn"><i class="fas fa-cube"></i> Product Portfolio</button>
+  <button onclick="switchTab('command-view')"        id="nav-command-view"        class="nav-btn"><i class="fas fa-terminal"></i> Command View</button>
+  <button onclick="switchTab('team-accountability')" id="nav-team-accountability" class="nav-btn"><i class="fas fa-users"></i> Team Accountability</button>
+  <button onclick="switchTab('financials')"          id="nav-financials"          class="nav-btn"><i class="fas fa-dollar-sign"></i> Financial Overview</button>
+  <button onclick="switchTab('decision-triggers')"   id="nav-decision-triggers"   class="nav-btn"><i class="fas fa-exclamation-triangle"></i> Decision Triggers</button>
+  <button onclick="switchTab('analytics')"           id="nav-analytics"           class="nav-btn"><i class="fas fa-chart-area"></i> Analytics & Trends</button>
+  <button onclick="switchTab('risk-analysis')"       id="nav-risk-analysis"       class="nav-btn"><i class="fas fa-shield-alt"></i> Risk Analysis</button>
+  <div class="sidebar-qs">
+    <div class="qs-label">Quick Status</div>
+    <div class="qs-card">
+      <div class="qs-card-label">Active Products</div>
+      <div class="qs-card-val" id="qs-products">—</div>
+      <div class="qs-card-sub" style="color:#4ade80" id="qs-pilot">—</div>
+    </div>
+    <div class="qs-card">
+      <div class="qs-card-label">PoC Status</div>
+      <div class="qs-card-val" id="qs-unknown">—</div>
+      <div class="qs-card-sub" style="color:#fbbf24">Needs Assessment</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MAIN ═══ -->
+<div class="main">
+
+  <!-- Upload Banner -->
+  <div class="upload-banner" onclick="document.getElementById('xl-input').click()">
+    <i class="fas fa-file-excel" style="color:#1d6f42"></i>
+    <div class="upload-banner-text">
+      <h3>Connect your Excel data file</h3>
+      <p>Upload pd_dashboard_data.xlsx to populate all sections — Products, Team, Financials, Risks, Milestones</p>
+    </div>
+    <span class="data-source-chip sample" id="data-chip"><i class="fas fa-database"></i> &nbsp;Sample Data</span>
+    <button class="upload-btn" onclick="event.stopPropagation();document.getElementById('xl-input').click()">
+      <i class="fas fa-upload"></i> Upload Excel
+    </button>
+    <input type="file" id="xl-input" accept=".xlsx,.xls" style="display:none" onchange="loadExcel(this)">
+  </div>
+
+  <!-- ── OVERVIEW ── -->
+  <div id="overview-content" class="tab-content active">
+    <div class="page-hdr">
+      <div><h2>Executive Overview</h2><p>60-second assessment of portfolio health and business trends</p></div>
+      <div style="font-size:12px;color:#6C757D;text-align:right">Last Updated<br><strong style="color:#003D6B">December 15, 2025</strong></div>
+    </div>
+    <div class="kpi-row cols4" id="ov-kpis"></div>
+    <div class="two-col">
+      <div class="card">
+        <div class="card-hdr"><div class="card-title"><i class="fas fa-chart-pie"></i> Status breakdown</div></div>
+        <div class="chart-wrap"><canvas id="ov-status-chart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-hdr"><div class="card-title"><i class="fas fa-chart-bar"></i> Priority breakdown</div></div>
+        <div class="chart-wrap"><canvas id="ov-priority-chart"></canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title"><i class="fas fa-cube"></i> Product portfolio quick view</div>
+        <button class="btn-view" onclick="switchTab('product-portfolio')">View All</button>
+      </div>
+      <div style="overflow-x:auto"><table class="data-table" id="ov-table">
+        <thead><tr><th>Product</th><th>Status</th><th>Progress</th><th>Priority</th><th>Team Lead</th><th>Action Required</th><th>Readiness</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- ── PRODUCT PORTFOLIO ── -->
+  <div id="product-portfolio-content" class="tab-content">
+    <div class="page-hdr">
+      <div><h2>Product Portfolio</h2><p>Track PoC status, milestones, and prioritized action items across all product development initiatives</p></div>
+    </div>
+    <div class="kpi-row cols4" id="pp-kpis"></div>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+      <div class="filter-bar" id="pp-filters" style="margin-bottom:0"></div>
+      <div class="search-wrap">
+        <i class="fas fa-search"></i>
+        <input class="search-input" id="pp-search" placeholder="Search products…" oninput="renderProducts()">
+      </div>
+    </div>
+    <div class="products-grid" id="pp-grid"></div>
+  </div>
+
+  <!-- ── COMMAND VIEW ── -->
+  <div id="command-view-content" class="tab-content">
+    <div class="dk-hdr">
+      <div>
+        <div class="dk-title"><div class="dk-icon"><i class="fas fa-terminal"></i></div><h2>Command View</h2></div>
+        <p class="dk-sub">Operational control center — decisions, alerts, and live project status</p>
+      </div>
+      <span style="font-size:11px;color:#4a5068">Dec 15, 2025</span>
+    </div>
+    <div class="dk-kpi-row" id="cv-kpis"></div>
+    <div class="dk-2col">
+      <div class="dk-card">
+        <div class="dk-card-title"><i class="fas fa-flag" style="color:#ef4444"></i> Decisions pending</div>
+        <div id="cv-decisions"></div>
+      </div>
+      <div class="dk-card">
+        <div class="dk-card-title"><i class="fas fa-bell" style="color:#f59e0b"></i> Active alerts</div>
+        <div id="cv-alerts"></div>
+      </div>
+    </div>
+    <div class="dk-2col">
+      <div class="dk-card">
+        <div class="dk-card-title"><i class="fas fa-calendar-alt" style="color:#3b82f6"></i> Upcoming milestones</div>
+        <div id="cv-milestones"></div>
+      </div>
+      <div class="dk-card">
+        <div class="dk-card-title"><i class="fas fa-chart-bar" style="color:#3b82f6"></i> Risk exposure by product</div>
+        <div id="cv-risks"></div>
+        <div class="dk-divider">Quick actions</div>
+        <div class="dk-qa-grid">
+          <button class="dk-qa-btn"><div class="dk-qa-icon red"><i class="fas fa-exclamation-triangle"></i></div> Escalate issue</button>
+          <button class="dk-qa-btn"><div class="dk-qa-icon blue"><i class="fas fa-user-plus"></i></div> Assign owner</button>
+          <button class="dk-qa-btn"><div class="dk-qa-icon green"><i class="fas fa-check-circle"></i></div> Approve decision</button>
+          <button class="dk-qa-btn"><div class="dk-qa-icon amber"><i class="fas fa-paper-plane"></i></div> Send update</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TEAM ACCOUNTABILITY ── -->
+  <div id="team-accountability-content" class="tab-content">
+    <div class="dk-hdr">
+      <div>
+        <div class="dk-title"><div class="dk-icon"><i class="fas fa-users"></i></div><h2>Team Accountability</h2></div>
+        <p class="dk-sub">Ownership clarity, workload balance, and delivery health by team member</p>
+      </div>
+    </div>
+    <div class="dk-kpi-row" id="ta-kpis"></div>
+    <div class="dk-2col">
+      <div class="dk-card">
+        <div class="dk-card-title"><i class="fas fa-users" style="color:#3b82f6"></i> Team members</div>
+        <div id="ta-members"></div>
+      </div>
+      <div class="dk-card">
+        <div class="dk-card-title"><i class="fas fa-th" style="color:#3b82f6"></i> Product → owner map</div>
+        <div id="ta-product-map"></div>
+      </div>
+    </div>
+    <div class="dk-2col">
+      <div class="dk-card">
+        <div class="dk-card-title"><i class="fas fa-chart-bar" style="color:#3b82f6"></i> Workload distribution</div>
+        <div id="ta-workload"></div>
+      </div>
+      <div class="dk-card">
+        <div class="dk-card-title"><i class="fas fa-bolt" style="color:#f59e0b"></i> Products by member</div>
+        <div id="ta-prod-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── FINANCIALS ── -->
+  <div id="financials-content" class="tab-content">
+    <div class="page-hdr"><div><h2>Financial Overview</h2><p>Budget tracking, spend analysis, and forecast by product</p></div></div>
+    <div class="kpi-row cols4" id="fin-kpis"></div>
+    <div class="two-col">
+      <div class="card">
+        <div class="card-hdr"><div class="card-title"><i class="fas fa-chart-bar"></i> Budget vs spend by product</div></div>
+        <div id="fin-bars"></div>
+      </div>
+      <div class="card">
+        <div class="card-hdr"><div class="card-title"><i class="fas fa-chart-pie"></i> Spend distribution</div></div>
+        <div class="chart-wrap"><canvas id="fin-chart"></canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-hdr"><div class="card-title"><i class="fas fa-table"></i> Financial detail</div></div>
+      <div style="overflow-x:auto"><table class="data-table" id="fin-table">
+        <thead><tr><th>Product</th><th>Approved Budget</th><th>Actual Spend</th><th>Forecast</th><th>Quarter</th><th>Utilization</th><th>Variance</th><th>Notes</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- ── DECISION TRIGGERS ── -->
+  <div id="decision-triggers-content" class="tab-content">
+    <div class="page-hdr"><div><h2>Decision Triggers</h2><p>Items requiring immediate management attention or approval</p></div></div>
+    <div class="kpi-row cols3" id="dt-kpis"></div>
+    <div class="card">
+      <div class="card-hdr"><div class="card-title"><i class="fas fa-exclamation-circle"></i> All triggers</div></div>
+      <div id="dt-list"></div>
+    </div>
+    <div class="card">
+      <div class="card-hdr"><div class="card-title"><i class="fas fa-calendar-times"></i> Overdue milestones</div></div>
+      <div style="overflow-x:auto"><table class="data-table" id="dt-milestones">
+        <thead><tr><th>Product</th><th>Milestone</th><th>Due Date</th><th>Status</th><th>Notes</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- ── ANALYTICS ── -->
+  <div id="analytics-content" class="tab-content">
+    <div class="page-hdr"><div><h2>Analytics & Trends</h2><p>Portfolio performance insights and trend analysis</p></div></div>
+    <div class="kpi-row cols4" id="an-kpis"></div>
+    <div class="two-col">
+      <div class="card">
+        <div class="card-hdr"><div class="card-title"><i class="fas fa-chart-doughnut"></i> Completion distribution</div></div>
+        <div class="chart-wrap"><canvas id="an-completion-chart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-hdr"><div class="card-title"><i class="fas fa-chart-bar"></i> Products per team member</div></div>
+        <div class="chart-wrap"><canvas id="an-team-chart"></canvas></div>
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="card">
+        <div class="card-hdr"><div class="card-title"><i class="fas fa-chart-bar"></i> Milestone status breakdown</div></div>
+        <div class="chart-wrap"><canvas id="an-ms-chart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-hdr"><div class="card-title"><i class="fas fa-chart-pie"></i> Action required breakdown</div></div>
+        <div class="chart-wrap"><canvas id="an-action-chart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── RISK ANALYSIS ── -->
+  <div id="risk-analysis-content" class="tab-content">
+    <div class="page-hdr"><div><h2>Risk Analysis</h2><p>Portfolio risk register and exposure assessment</p></div></div>
+    <div class="kpi-row cols4" id="ra-kpis"></div>
+    <div class="two-col">
+      <div class="card">
+        <div class="card-hdr"><div class="card-title"><i class="fas fa-th"></i> Risk matrix</div></div>
+        <div class="risk-matrix" id="ra-matrix"></div>
+      </div>
+      <div class="card">
+        <div class="card-hdr"><div class="card-title"><i class="fas fa-chart-pie"></i> Risk by category</div></div>
+        <div class="chart-wrap"><canvas id="ra-chart"></canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-hdr"><div class="card-title"><i class="fas fa-table"></i> Full risk register</div></div>
+      <div style="overflow-x:auto"><table class="data-table" id="ra-table">
+        <thead><tr><th>Risk ID</th><th>Product</th><th>Risk Title</th><th>Category</th><th>Likelihood</th><th>Impact</th><th>Score</th><th>Owner</th><th>Status</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+</div>
+
+<!-- ═══ MODAL ═══ -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-hdr">
+      <div><h3 id="modal-name"></h3><p id="modal-desc"></p></div>
+      <button class="modal-close" onclick="closeModal()"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// DATA STORE
+// ═══════════════════════════════════════════════════════
+let DB = { products:[], milestones:[], team:[], financials:[], risks:[] };
+let charts = {};
+
+// ── sample data ────────────────────────────────────────
+const SAMPLE = {
+  products:[
+    {id:'P001',name:'CCTV Solution',description:'AI-powered surveillance system for facility monitoring and security',status:'Pilot',priority:'High',completion:92,action:'Partnership Gap',lead:'Khalid Al-Rashid',readiness:'Q1 2026',lastUpdate:'2 days ago',notes:'Needs partnership agreement finalized'},
+    {id:'P002',name:'Chemical Injection SKID',description:'Automated chemical injection monitoring for industrial pipelines',status:'Pilot',priority:'Medium',completion:88,action:'On Track',lead:'Sara Al-Amin',readiness:'Q2 2026',lastUpdate:'1 day ago',notes:'Industrial validation in progress'},
+    {id:'P003',name:'Asset Monitoring',description:'IoT-based real-time asset tracking and condition monitoring',status:'Validation',priority:'High',completion:75,action:'Schedule Risk',lead:'Khalid Al-Rashid',readiness:'Q2 2026',lastUpdate:'3 days ago',notes:'Field testing delayed'},
+    {id:'P004',name:'Fleet Management System',description:'AI-powered fleet insights and route optimization platform',status:'Scale-up',priority:'Medium',completion:85,action:'On Track',lead:'Sara Al-Amin',readiness:'Q1 2026',lastUpdate:'Today',notes:'GCC expansion on schedule'},
+    {id:'P005',name:'Worker Tracking',description:'Real-time personnel monitoring and safety compliance system',status:'Validation',priority:'Medium',completion:60,action:'Critical: Compliance',lead:'Mohammed Nasser',readiness:'Q3 2026',lastUpdate:'5 days ago',notes:'Regulatory approval overdue'},
+    {id:'P006',name:'Unified Field Operation',description:'Integrated field management and operations platform',status:'Unknown',priority:'Medium',completion:0,action:'Needs Assessment',lead:'Layla Mahmoud',readiness:'Unknown',lastUpdate:'1 week ago',notes:'PoC scoping not started'},
+    {id:'P007',name:'UR Unconventional Resources',description:'Specialized monitoring for unconventional resource extraction',status:'Unknown',priority:'High',completion:15,action:'Review Required',lead:'Mohammed Nasser',readiness:'Unknown',lastUpdate:'4 days ago',notes:'Initial assessment pending'},
+    {id:'P008',name:'Intelligent Marine Operation',description:'AI-powered marine logistics and vessel management system',status:'Unknown',priority:'Medium',completion:5,action:'Needs Assessment',lead:'Omar Al-Mutairi',readiness:'Unknown',lastUpdate:'2 weeks ago',notes:'Concept stage only'},
+    {id:'P009',name:'Truck Mentoring System',description:'AI-powered real-time driver coaching and performance monitoring',status:'Pilot',priority:'High',completion:92,action:'Partnership Gap',lead:'Khalid Al-Rashid',readiness:'Q1 2026',lastUpdate:'2 days ago',notes:'Driver coaching module complete'},
+    {id:'P010',name:'Predictive Maintenance',description:'ML-based equipment failure prediction and maintenance scheduling',status:'Validation',priority:'High',completion:55,action:'On Track',lead:'Sara Al-Amin',readiness:'Q3 2026',lastUpdate:'1 day ago',notes:'Model accuracy at 87%'},
+    {id:'P011',name:'Smart Energy Monitor',description:'Real-time energy consumption monitoring and optimization',status:'Development',priority:'Medium',completion:30,action:'On Track',lead:'Layla Mahmoud',readiness:'Q4 2026',lastUpdate:'3 days ago',notes:'Sensor integration phase'},
+    {id:'P012',name:'Pipeline Integrity System',description:'Automated pipeline inspection using AI and drone technology',status:'Development',priority:'High',completion:20,action:'Review Required',lead:'Mohammed Nasser',readiness:'Q4 2026',lastUpdate:'1 week ago',notes:'Drone integration pending approval'},
+  ],
+  milestones:[
+    {productId:'P001',productName:'CCTV Solution',name:'Partner Agreement Signed',dueDate:'Nov 30, 2025',status:'Overdue',notes:'Critical blocker for pilot launch'},
+    {productId:'P001',productName:'CCTV Solution',name:'Pilot Launch',dueDate:'Dec 28, 2025',status:'At Risk',notes:'Dependent on partner agreement'},
+    {productId:'P001',productName:'CCTV Solution',name:'Commercial Readiness Review',dueDate:'Mar 15, 2026',status:'Upcoming',notes:''},
+    {productId:'P002',productName:'Chemical Injection SKID',name:'Lab Validation Complete',dueDate:'Dec 10, 2025',status:'Done',notes:'Passed all tests'},
+    {productId:'P002',productName:'Chemical Injection SKID',name:'Industrial Validation',dueDate:'Jan 15, 2026',status:'On Track',notes:'Site access confirmed'},
+    {productId:'P003',productName:'Asset Monitoring',name:'Field Testing',dueDate:'Feb 10, 2026',status:'At Risk',notes:'Weather delays possible'},
+    {productId:'P004',productName:'Fleet Management System',name:'GCC Expansion Kickoff',dueDate:'Mar 20, 2026',status:'On Track',notes:''},
+    {productId:'P005',productName:'Worker Tracking',name:'Regulatory Approval',dueDate:'Dec 21, 2025',status:'Overdue',notes:'Awaiting government response'},
+    {productId:'P007',productName:'UR Unconventional Resources',name:'Initial Assessment',dueDate:'Jan 15, 2026',status:'Upcoming',notes:''},
+    {productId:'P009',productName:'Truck Mentoring System',name:'Pilot Launch',dueDate:'Dec 28, 2025',status:'At Risk',notes:''},
+    {productId:'P010',productName:'Predictive Maintenance',name:'Model Training Complete',dueDate:'Jan 10, 2026',status:'On Track',notes:''},
+    {productId:'P012',productName:'Pipeline Integrity System',name:'Drone Approval',dueDate:'Feb 28, 2026',status:'At Risk',notes:'Regulatory uncertainty'},
+  ],
+  team:[
+    {name:'Khalid Al-Rashid',role:'Technical Lead',department:'Engineering',email:'khalid@aramco.com',products:'P001, P003, P009',notes:'Overloaded'},
+    {name:'Sara Al-Amin',role:'Product Lead',department:'Product Management',email:'sara@aramco.com',products:'P002, P004, P010',notes:'On track'},
+    {name:'Mohammed Nasser',role:'Technical Lead',department:'Engineering',email:'mohammed@aramco.com',products:'P005, P007, P012',notes:'Critical compliance issue'},
+    {name:'Layla Mahmoud',role:'Business Lead',department:'Strategy',email:'layla@aramco.com',products:'P006, P011',notes:'P006 needs PoC scoping'},
+    {name:'Omar Al-Mutairi',role:'Project Manager',department:'Operations',email:'omar@aramco.com',products:'P008',notes:'Available for reallocation'},
+    {name:'Fatima Al-Zahrani',role:'Data Scientist',department:'AI & Analytics',email:'fatima@aramco.com',products:'P010, P012',notes:'Supporting role'},
+  ],
+  financials:[
+    {productId:'P001',productName:'CCTV Solution',budget:500000,spend:380000,forecast:490000,quarter:'Q4 2025',utilization:76,variance:-10000,notes:'Under budget but at risk'},
+    {productId:'P002',productName:'Chemical Injection SKID',budget:350000,spend:280000,forecast:340000,quarter:'Q4 2025',utilization:80,variance:10000,notes:'On budget'},
+    {productId:'P003',productName:'Asset Monitoring',budget:420000,spend:290000,forecast:430000,quarter:'Q4 2025',utilization:69,variance:-10000,notes:'Slight overrun expected'},
+    {productId:'P004',productName:'Fleet Management System',budget:800000,spend:650000,forecast:780000,quarter:'Q4 2025',utilization:81,variance:20000,notes:'Efficient spend'},
+    {productId:'P005',productName:'Worker Tracking',budget:300000,spend:210000,forecast:310000,quarter:'Q4 2025',utilization:70,variance:-10000,notes:'Compliance costs rising'},
+    {productId:'P006',productName:'Unified Field Operation',budget:50000,spend:5000,forecast:50000,quarter:'Q4 2025',utilization:10,variance:0,notes:'No significant spend yet'},
+    {productId:'P007',productName:'UR Unconventional Resources',budget:150000,spend:40000,forecast:145000,quarter:'Q4 2025',utilization:27,variance:5000,notes:'Early stage'},
+    {productId:'P008',productName:'Intelligent Marine Operation',budget:80000,spend:8000,forecast:75000,quarter:'Q4 2025',utilization:10,variance:5000,notes:'Concept only'},
+    {productId:'P009',productName:'Truck Mentoring System',budget:450000,spend:390000,forecast:445000,quarter:'Q4 2025',utilization:87,variance:5000,notes:'Near target'},
+    {productId:'P010',productName:'Predictive Maintenance',budget:380000,spend:200000,forecast:370000,quarter:'Q4 2025',utilization:53,variance:10000,notes:'Model training costs high'},
+    {productId:'P011',productName:'Smart Energy Monitor',budget:220000,spend:65000,forecast:215000,quarter:'Q4 2025',utilization:30,variance:5000,notes:'On track'},
+    {productId:'P012',productName:'Pipeline Integrity System',budget:600000,spend:120000,forecast:580000,quarter:'Q4 2025',utilization:20,variance:20000,notes:'Drone approval pending spend'},
+  ],
+  risks:[
+    {id:'R001',productId:'P001',productName:'CCTV Solution',title:'Partnership agreement not signed',category:'Commercial',likelihood:'High',impact:'High',score:9,mitigation:'Escalate to VP level immediately',owner:'Khalid Al-Rashid',status:'Open'},
+    {id:'R002',productId:'P005',productName:'Worker Tracking',title:'Regulatory approval overdue',category:'Compliance',likelihood:'High',impact:'Critical',score:10,mitigation:'Engage government liaison',owner:'Mohammed Nasser',status:'Open'},
+    {id:'R003',productId:'P003',productName:'Asset Monitoring',title:'Field testing delayed by weather',category:'Schedule',likelihood:'Medium',impact:'Medium',score:4,mitigation:'Build buffer in timeline',owner:'Khalid Al-Rashid',status:'Monitoring'},
+    {id:'R004',productId:'P007',productName:'UR Unconventional Resources',title:'Scope not defined',category:'Strategic',likelihood:'High',impact:'High',score:9,mitigation:'Assign business lead for scoping',owner:'Mohammed Nasser',status:'Open'},
+    {id:'R005',productId:'P012',productName:'Pipeline Integrity System',title:'Drone regulatory uncertainty',category:'Compliance',likelihood:'High',impact:'High',score:9,mitigation:'Engage GACA for pre-approval',owner:'Mohammed Nasser',status:'Open'},
+    {id:'R006',productId:'P004',productName:'Fleet Management System',title:'GCC market entry complexity',category:'Commercial',likelihood:'Medium',impact:'Medium',score:4,mitigation:'Local partner engagement',owner:'Sara Al-Amin',status:'Monitoring'},
+    {id:'R007',productId:'P010',productName:'Predictive Maintenance',title:'Model accuracy below target',category:'Technical',likelihood:'Low',impact:'Medium',score:2,mitigation:'Additional training data needed',owner:'Fatima Al-Zahrani',status:'Monitoring'},
+    {id:'R008',productId:'P006',productName:'Unified Field Operation',title:'No PoC scope defined',category:'Strategic',likelihood:'High',impact:'High',score:9,mitigation:'Immediate scoping workshop',owner:'Layla Mahmoud',status:'Open'},
+    {id:'R010',productId:'P009',productName:'Truck Mentoring System',title:'Driver adoption resistance',category:'Operational',likelihood:'Medium',impact:'Medium',score:4,mitigation:'Change management program',owner:'Khalid Al-Rashid',status:'Monitoring'},
+  ]
+};
+
+// ═══════════════════════════════════════════════════════
+// EXCEL LOADER
+// ═══════════════════════════════════════════════════════
+function loadExcel(input){
+  const file = input.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, {type:'binary'});
+      const get = name => {
+        const ws = wb.Sheets[name];
+        return ws ? XLSX.utils.sheet_to_json(ws, {defval:''}) : [];
+      };
+      const raw = { products: get('Products'), milestones: get('Milestones'), team: get('Team'), financials: get('Financials'), risks: get('Risks') };
+
+      DB.products = raw.products.map(r => ({
+        id: String(r['Product ID']||''), name: String(r['Product Name']||''),
+        description: String(r['Description']||''), status: String(r['Status']||'Unknown'),
+        priority: String(r['Priority']||'Medium'), completion: Number(r['Completion %']||0),
+        action: String(r['Action Required']||''), lead: String(r['Team Lead']||''),
+        readiness: String(r['Readiness Date']||''), lastUpdate: String(r['Last Update']||''),
+        notes: String(r['Notes']||'')
+      }));
+      DB.milestones = raw.milestones.map(r => ({
+        productId: String(r['Product ID']||''), productName: String(r['Product Name']||''),
+        name: String(r['Milestone Name']||''), dueDate: String(r['Due Date']||''),
+        status: String(r['Status']||''), notes: String(r['Notes']||'')
+      }));
+      DB.team = raw.team.map(r => ({
+        name: String(r['Name']||''), role: String(r['Role']||''),
+        department: String(r['Department']||''), email: String(r['Email']||''),
+        products: String(r['Products Owned (IDs)']||''), notes: String(r['Notes']||'')
+      }));
+      DB.financials = raw.financials.map(r => ({
+        productId: String(r['Product ID']||''), productName: String(r['Product Name']||''),
+        budget: Number(r['Approved Budget (USD)']||0), spend: Number(r['Actual Spend (USD)']||0),
+        forecast: Number(r['Forecast (USD)']||0), quarter: String(r['Quarter']||''),
+        utilization: Number(r['Budget Utilization %']||0), variance: Number(r['Variance (USD)']||0),
+        notes: String(r['Notes']||'')
+      }));
+      DB.risks = raw.risks.map(r => ({
+        id: String(r['Risk ID']||''), productId: String(r['Product ID']||''),
+        productName: String(r['Product Name']||''), title: String(r['Risk Title']||''),
+        category: String(r['Category']||''), likelihood: String(r['Likelihood']||''),
+        impact: String(r['Impact']||''), score: Number(r['Risk Score']||0),
+        mitigation: String(r['Mitigation']||''), owner: String(r['Owner']||''),
+        status: String(r['Status']||'')
+      }));
+
+      document.getElementById('data-chip').className = 'data-source-chip live';
+      document.getElementById('data-chip').innerHTML = '<i class="fas fa-check-circle"></i> &nbsp;Live Data: ' + file.name;
+      renderAll();
+    } catch(err){ alert('Error reading Excel file: ' + err.message); }
+  };
+  reader.readAsBinaryString(file);
+}
+
+// ═══════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════
+const fmt$ = n => '$' + Number(n).toLocaleString();
+const slug = s => (s||'').toLowerCase().replace(/[^a-z0-9]/g,'-').replace(/-+/g,'-');
+
+function statusBadge(s){
+  const m = {pilot:'badge-pilot','scale-up':'badge-scale-up',validation:'badge-validation',unknown:'badge-unknown',development:'badge-development',commercial:'badge-commercial',cancelled:'badge-cancelled'};
+  return `<span class="badge ${m[s.toLowerCase()]||'badge-unknown'}">${s}</span>`;
+}
+function priorityBadge(p){
+  const m={high:'badge-high',medium:'badge-medium',low:'badge-low'};
+  return `<span class="badge ${m[p.toLowerCase()]||'badge-medium'}">${p}</span>`;
+}
+function actionBadge(a){
+  const low=a.toLowerCase();
+  let cls='badge-warning';
+  if(low.includes('on track')) cls='badge-on-track';
+  else if(low.includes('critical')) cls='badge-critical';
+  else if(low.includes('risk')) cls='badge-at-risk';
+  else if(low.includes('overdue')) cls='badge-overdue';
+  return `<span class="badge ${cls}">${a}</span>`;
+}
+function msBadge(s){
+  const m={'on track':'badge-on-track','at risk':'badge-at-risk','overdue':'badge-overdue','not started':'badge-not-started','done':'badge-done','upcoming':'badge-upcoming'};
+  return `<span class="badge ${m[s.toLowerCase()]||'badge-upcoming'}">${s}</span>`;
+}
+function riskBadge(s){
+  const m={open:'badge-danger',monitoring:'badge-warning',closed:'badge-on-track'};
+  return `<span class="badge ${m[s.toLowerCase()]||'badge-warning'}">${s}</span>`;
+}
+function avatarColor(name){
+  const colors=['blue','green','red','amber','gray'];
+  let h=0; for(let c of name) h=(h*31+c.charCodeAt(0))&0xffff;
+  return colors[h%colors.length];
+}
+function initials(name){ return name.split(' ').slice(0,2).map(w=>w[0]||'').join('').toUpperCase(); }
+function destroyChart(id){ if(charts[id]){charts[id].destroy();delete charts[id];} }
+function mkChart(id,cfg){ destroyChart(id); const c=document.getElementById(id); if(!c)return; charts[id]=new Chart(c,cfg); }
+
+const PALETTE = ['#003D6B','#0077B6','#0096C7','#00B4D8','#48CAE4','#90E0EF','#ADE8F4','#CAF0F8'];
+const STATUS_COLORS = {pilot:'#22c55e',validation:'#f59e0b','scale-up':'#0077B6',unknown:'#ef4444',development:'#6b7280',commercial:'#0d9488',cancelled:'#9ca3af'};
+
+// ═══════════════════════════════════════════════════════
+// RENDER ALL
+// ═══════════════════════════════════════════════════════
+function renderAll(){
+  renderOverview(); renderProducts(); renderCommandView();
+  renderTeam(); renderFinancials(); renderDecisionTriggers();
+  renderAnalytics(); renderRiskAnalysis(); renderSidebar();
+}
+
+// ── SIDEBAR ─────────────────────────────────────────────
+function renderSidebar(){
+  const p=DB.products; const unknown=p.filter(x=>x.status.toLowerCase()==='unknown').length;
+  const pilot=p.filter(x=>x.status.toLowerCase()==='pilot').length;
+  document.getElementById('qs-products').textContent=p.length||'—';
+  document.getElementById('qs-pilot').textContent=pilot+' in Pilot Phase';
+  document.getElementById('qs-unknown').textContent=unknown+' Unknown';
+}
+
+// ── OVERVIEW ────────────────────────────────────────────
+function renderOverview(){
+  const p=DB.products;
+  const pilot=p.filter(x=>x.status.toLowerCase()==='pilot').length;
+  const val=p.filter(x=>x.status.toLowerCase()==='validation').length;
+  const unk=p.filter(x=>x.status.toLowerCase()==='unknown').length;
+  const avgComp=p.length?Math.round(p.reduce((a,x)=>a+x.completion,0)/p.length):0;
+
+  document.getElementById('ov-kpis').innerHTML=`
+    <div class="kpi blue"><div class="kpi-label">Total Products</div><div class="kpi-val">${p.length}</div><div class="kpi-sub">Across all stages</div></div>
+    <div class="kpi green"><div class="kpi-label">In Pilot</div><div class="kpi-val">${pilot}</div><div class="kpi-sub">Active pilot phase</div></div>
+    <div class="kpi amber"><div class="kpi-label">In Validation</div><div class="kpi-val">${val}</div><div class="kpi-sub">Under validation</div></div>
+    <div class="kpi red"><div class="kpi-label">Unknown Status</div><div class="kpi-val">${unk}</div><div class="kpi-sub">Needs assessment</div></div>`;
+
+  // status chart
+  const statusCounts={};
+  p.forEach(x=>{ const s=x.status; statusCounts[s]=(statusCounts[s]||0)+1; });
+  mkChart('ov-status-chart',{type:'doughnut',data:{labels:Object.keys(statusCounts),datasets:[{data:Object.values(statusCounts),backgroundColor:Object.keys(statusCounts).map(s=>STATUS_COLORS[s.toLowerCase()]||'#9ca3af'),borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right'}}}});
+
+  // priority chart
+  const prCounts={High:0,Medium:0,Low:0};
+  p.forEach(x=>{ if(prCounts[x.priority]!==undefined) prCounts[x.priority]++; });
+  mkChart('ov-priority-chart',{type:'bar',data:{labels:Object.keys(prCounts),datasets:[{label:'Products',data:Object.values(prCounts),backgroundColor:['#ef4444','#f59e0b','#22c55e'],borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{stepSize:1}}}}});
+
+  // overview table
+  const tb=document.querySelector('#ov-table tbody'); tb.innerHTML='';
+  p.forEach(x=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td><strong>${x.name}</strong></td><td>${statusBadge(x.status)}</td>
+      <td><div style="display:flex;align-items:center;gap:8px"><div class="prog-track" style="width:80px;display:inline-block"><div class="prog-fill" style="width:${x.completion}%"></div></div><span style="font-size:12px;font-weight:600">${x.completion}%</span></div></td>
+      <td>${priorityBadge(x.priority)}</td><td style="font-size:12px">${x.lead}</td><td>${actionBadge(x.action)}</td><td style="font-size:12px">${x.readiness}</td>`;
+    tb.appendChild(tr);
+  });
+}
+
+// ── PRODUCT PORTFOLIO ────────────────────────────────────
+let ppFilter='All';
+function renderProducts(){
+  const p=DB.products; const q=(document.getElementById('pp-search')||{}).value||'';
+  const statuses=['All',...new Set(p.map(x=>x.status))];
+
+  // filter buttons
+  const fb=document.getElementById('pp-filters'); fb.innerHTML='';
+  statuses.forEach(s=>{
+    const b=document.createElement('button');
+    b.className='filter-btn'+(ppFilter===s?' active':'');
+    b.textContent=s+(s==='All'?` (${p.length})`:` (${p.filter(x=>x.status===s).length})`);
+    b.onclick=()=>{ppFilter=s;renderProducts();};
+    fb.appendChild(b);
+  });
+
+  // KPIs
+  const pilot=p.filter(x=>x.status.toLowerCase()==='pilot').length;
+  const val=p.filter(x=>x.status.toLowerCase()==='validation').length;
+  const unk=p.filter(x=>x.status.toLowerCase()==='unknown').length;
+  document.getElementById('pp-kpis').innerHTML=`
+    <div class="kpi blue"><div class="kpi-label">Total Products</div><div class="kpi-val">${p.length}</div></div>
+    <div class="kpi green"><div class="kpi-label">In Pilot</div><div class="kpi-val">${pilot}</div></div>
+    <div class="kpi amber"><div class="kpi-label">In Validation</div><div class="kpi-val">${val}</div></div>
+    <div class="kpi red"><div class="kpi-label">Unknown Status</div><div class="kpi-val">${unk}</div></div>`;
+
+  // filtered products
+  const filtered=p.filter(x=>(ppFilter==='All'||x.status===ppFilter)&&(!q||x.name.toLowerCase().includes(q.toLowerCase())||x.description.toLowerCase().includes(q.toLowerCase())));
+  const grid=document.getElementById('pp-grid'); grid.innerHTML='';
+  if(!filtered.length){ grid.innerHTML=`<div class="empty"><i class="fas fa-search"></i><p>No products match your filter.</p></div>`; return; }
+
+  filtered.forEach(x=>{
+    const card=document.createElement('div');
+    card.className=`prod-card priority-${x.priority.toLowerCase()}`;
+    const ms=DB.milestones.filter(m=>m.productId===x.id);
+    const nextMs=ms.find(m=>m.status.toLowerCase()!=='done'&&m.status.toLowerCase()!=='closed');
+    card.innerHTML=`
+      <div class="prod-body">
+        <div class="prod-top">
+          <div><div class="prod-name">${x.name}</div><div class="prod-desc">${x.description}</div></div>
+          ${statusBadge(x.status)}
+        </div>
+        <div class="prog-wrap">
+          <div class="prog-label"><span>Completion Progress</span><span>${x.completion}%</span></div>
+          <div class="prog-track"><div class="prog-fill" style="width:${x.completion}%"></div></div>
+        </div>
+        <div class="prod-meta">
+          <div class="prod-meta-item"><label>Priority</label>${priorityBadge(x.priority)}</div>
+          <div class="prod-meta-item"><label>Next Milestone</label><span>${nextMs?nextMs.name:'—'}</span>${nextMs?`<div class="red" style="font-size:11px;margin-top:2px">${nextMs.dueDate}</div>`:''}</div>
+          <div class="prod-meta-item"><label>Readiness Date</label><span>${x.readiness}</span></div>
+          <div class="prod-meta-item"><label>Action Required</label>${actionBadge(x.action)}</div>
+        </div>
+      </div>
+      <div class="prod-footer">
+        <div class="prod-lead"><i class="fas fa-user"></i> <strong>Team Lead:</strong>&nbsp;${x.lead} &nbsp;·&nbsp; <i class="fas fa-clock"></i> ${x.lastUpdate}</div>
+        <button class="btn-view" onclick="openModal('${x.id}')">View Details</button>
+      </div>`;
+    grid.appendChild(card);
+  });
+}
+
+// ── MODAL ───────────────────────────────────────────────
+function openModal(id){
+  const p=DB.products.find(x=>x.id===id); if(!p) return;
+  const ms=DB.milestones.filter(m=>m.productId===id);
+  document.getElementById('modal-name').textContent=p.name;
+  document.getElementById('modal-desc').textContent=p.description;
+
+  const stages=['Development','Validation','Pilot','Scale-up','Commercial'];
+  const curIdx=stages.findIndex(s=>s.toLowerCase()===p.status.toLowerCase());
+  const stageHtml=stages.map((s,i)=>{
+    let cls=''; if(i<curIdx)cls='done'; else if(i===curIdx)cls='current';
+    return (i>0?`<span class="stage-arrow">›</span>`:'') + `<span class="stage-step ${cls}">${s}</span>`;
+  }).join('');
+
+  const msDotColor={done:'#22c55e','on track':'#3b82f6','at risk':'#f59e0b',overdue:'#ef4444',upcoming:'#9ca3af','not started':'#d1d5db'};
+  const msHtml=ms.length?ms.map(m=>`
+    <div class="milestone-item">
+      <div class="ms-dot" style="background:${msDotColor[m.status.toLowerCase()]||'#9ca3af'}"></div>
+      <div class="ms-info">
+        <div class="ms-name">${m.name}</div>
+        <div class="ms-date">${m.dueDate}</div>
+        ${m.notes?`<div class="ms-notes">${m.notes}</div>`:''}
+      </div>
+      ${msBadge(m.status)}
+    </div>`).join(''):`<div style="color:#9ca3af;font-size:13px;padding:10px 0">No milestones recorded</div>`;
+
+  const fin=DB.financials.find(f=>f.productId===id);
+  const finHtml=fin?`
+    <div class="modal-grid">
+      <div class="modal-field"><label>Approved Budget</label><span>${fmt$(fin.budget)}</span></div>
+      <div class="modal-field"><label>Actual Spend</label><span>${fmt$(fin.spend)}</span></div>
+      <div class="modal-field"><label>Forecast</label><span>${fmt$(fin.forecast)}</span></div>
+      <div class="modal-field"><label>Utilization</label><span>${fin.utilization}%</span></div>
+      <div class="modal-field"><label>Variance</label><span style="color:${fin.variance>=0?'#15803d':'#b91c1c'}">${fin.variance>=0?'+':''}${fmt$(fin.variance)}</span></div>
+      <div class="modal-field"><label>Quarter</label><span>${fin.quarter}</span></div>
+    </div>`:`<div style="color:#9ca3af;font-size:13px">No financial data</div>`;
+
+  document.getElementById('modal-body').innerHTML=`
+    <div class="modal-section">
+      <h4>Overview</h4>
+      <div class="modal-grid">
+        <div class="modal-field"><label>Status</label>${statusBadge(p.status)}</div>
+        <div class="modal-field"><label>Priority</label>${priorityBadge(p.priority)}</div>
+        <div class="modal-field"><label>Completion</label><span>${p.completion}%</span></div>
+        <div class="modal-field"><label>Action Required</label>${actionBadge(p.action)}</div>
+        <div class="modal-field"><label>Team Lead</label><span>${p.lead}</span></div>
+        <div class="modal-field"><label>Readiness Date</label><span>${p.readiness}</span></div>
+        <div class="modal-field"><label>Last Update</label><span>${p.lastUpdate}</span></div>
+        <div class="modal-field"><label>Notes</label><span>${p.notes||'—'}</span></div>
+      </div>
+    </div>
+    <div class="modal-section">
+      <h4>Development Stage</h4>
+      <div class="stage-pipeline">${stageHtml}</div>
+    </div>
+    <div class="modal-section">
+      <h4>Milestones (${ms.length})</h4>${msHtml}
+    </div>
+    <div class="modal-section">
+      <h4>Financials</h4>${finHtml}
+    </div>`;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+function closeModal(e){ if(!e||e.target===document.getElementById('modal-overlay')) document.getElementById('modal-overlay').classList.remove('open'); }
+
+// ── COMMAND VIEW ─────────────────────────────────────────
+function renderCommandView(){
+  const p=DB.products; const r=DB.risks;
+  const atRisk=p.filter(x=>['Partnership Gap','Schedule Risk','Review Required','Needs Assessment'].includes(x.action));
+  const critical=p.filter(x=>x.action.toLowerCase().includes('critical'));
+  const overduems=DB.milestones.filter(m=>m.status.toLowerCase()==='overdue');
+
+  document.getElementById('cv-kpis').innerHTML=`
+    <div class="dk-kpi d-red"><div class="dk-kpi-label">Decisions pending</div><div class="dk-kpi-val">${atRisk.length}</div><div class="dk-kpi-sub">Require action</div></div>
+    <div class="dk-kpi d-amber"><div class="dk-kpi-label">Critical alerts</div><div class="dk-kpi-val">${critical.length+overduems.length}</div><div class="dk-kpi-sub">Compliance + overdue</div></div>
+    <div class="dk-kpi d-green"><div class="dk-kpi-label">On-track products</div><div class="dk-kpi-val">${p.filter(x=>x.action==='On Track').length}/${p.length}</div><div class="dk-kpi-sub">Healthy delivery</div></div>
+    <div class="dk-kpi d-blue"><div class="dk-kpi-label">Open risks</div><div class="dk-kpi-val">${r.filter(x=>x.status.toLowerCase()==='open').length}</div><div class="dk-kpi-sub">Needs mitigation</div></div>`;
+
+  // decisions
+  const dec=document.getElementById('cv-decisions'); dec.innerHTML='';
+  atRisk.slice(0,5).forEach(x=>{
+    const isCrit=x.action.toLowerCase().includes('critical');
+    dec.innerHTML+=`<div class="dk-row"><div class="dk-dot ${isCrit?'red':'amber'}"></div>
+      <div style="flex:1"><div style="font-size:13px;font-weight:600;color:#e8eaf0;margin-bottom:2px">${x.name}</div>
+      <div style="font-size:11px;color:#4a5068">${x.action} · ${x.priority} · ${x.readiness}</div></div>
+      <button style="font-size:11px;font-weight:600;padding:4px 10px;border-radius:5px;border:1px solid rgba(255,255,255,.12);background:#1e2334;color:#3b82f6;cursor:pointer">Resolve</button></div>`;
+  });
+  if(!atRisk.length) dec.innerHTML=`<div style="color:#4a5068;padding:20px 0;text-align:center;font-size:13px"><i class="fas fa-check-circle" style="color:#22c55e"></i> No pending decisions</div>`;
+
+  // alerts
+  const al=document.getElementById('cv-alerts'); al.innerHTML='';
+  critical.forEach(x=>{ al.innerHTML+=`<div class="dk-alert red"><i class="fas fa-exclamation-octagon"></i><div><div class="dk-alert-title">Critical: ${x.action}</div><div class="dk-alert-body">${x.name} — ${x.notes||x.action}</div></div></div>`; });
+  overduems.forEach(m=>{ al.innerHTML+=`<div class="dk-alert amber"><i class="fas fa-clock"></i><div><div class="dk-alert-title">Overdue milestone</div><div class="dk-alert-body">${m.productName} — ${m.name} was due ${m.dueDate}</div></div></div>`; });
+  if(!critical.length&&!overduems.length) al.innerHTML=`<div style="color:#4a5068;padding:20px 0;text-align:center;font-size:13px"><i class="fas fa-check-circle" style="color:#22c55e"></i> No active alerts</div>`;
+
+  // milestones
+  const mv=document.getElementById('cv-milestones'); mv.innerHTML='';
+  const upcoming=DB.milestones.filter(m=>m.status.toLowerCase()!=='done'&&m.status.toLowerCase()!=='closed').slice(0,8);
+  const msColors={overdue:'red','at risk':'amber','on track':'green','upcoming':'blue','not started':'gray'};
+  upcoming.forEach(m=>{ mv.innerHTML+=`<div class="dk-row"><span style="font-size:11px;color:#4a5068;min-width:80px">${m.dueDate}</span><span class="dk-badge ${msColors[m.status.toLowerCase()]||'gray'}">${m.status}</span><span style="font-size:12px;color:#e8eaf0;flex:1;padding-left:8px">${m.productName} — ${m.name}</span></div>`; });
+  if(!upcoming.length) mv.innerHTML=`<div style="color:#4a5068;padding:20px 0;text-align:center;font-size:13px">No upcoming milestones</div>`;
+
+  // risk bars
+  const rv=document.getElementById('cv-risks'); rv.innerHTML='';
+  const riskByProduct={};
+  r.forEach(x=>{ if(!riskByProduct[x.productName]) riskByProduct[x.productName]=0; riskByProduct[x.productName]+=x.score; });
+  const sortedRisk=Object.entries(riskByProduct).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  const maxScore=sortedRisk[0]?sortedRisk[0][1]:10;
+  sortedRisk.forEach(([name,score])=>{
+    const pct=Math.round((score/Math.max(maxScore,1))*100);
+    const col=pct>70?'#ef4444':pct>40?'#f59e0b':'#22c55e';
+    rv.innerHTML+=`<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><div style="font-size:12px;color:#7c82a0;min-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${name}</div><div class="dk-bar-track"><div class="dk-bar-fill" style="width:${pct}%;background:${col}" data-pct="${pct}"></div></div><div style="font-size:11px;color:#7c82a0;min-width:28px;text-align:right">${score}</div></div>`;
+  });
+}
+
+// ── TEAM ACCOUNTABILITY ──────────────────────────────────
+function renderTeam(){
+  const t=DB.team; const p=DB.products;
+  const memberProductCount={}; t.forEach(m=>{ memberProductCount[m.name]=(m.products||'').split(',').filter(x=>x.trim()).length; });
+  const overloaded=t.filter(m=>memberProductCount[m.name]>2).length;
+
+  document.getElementById('ta-kpis').innerHTML=`
+    <div class="dk-kpi d-blue"><div class="dk-kpi-label">Team members</div><div class="dk-kpi-val">${t.length}</div><div class="dk-kpi-sub">Across departments</div></div>
+    <div class="dk-kpi d-green"><div class="dk-kpi-label">Products assigned</div><div class="dk-kpi-val">${p.filter(x=>x.lead).length}/${p.length}</div><div class="dk-kpi-sub">Have an owner</div></div>
+    <div class="dk-kpi d-amber"><div class="dk-kpi-label">Overloaded owners</div><div class="dk-kpi-val">${overloaded}</div><div class="dk-kpi-sub">3+ products each</div></div>
+    <div class="dk-kpi d-red"><div class="dk-kpi-label">Unassigned products</div><div class="dk-kpi-val">${p.filter(x=>!x.lead).length}</div><div class="dk-kpi-sub">Need owner</div></div>`;
+
+  // members
+  const ml=document.getElementById('ta-members'); ml.innerHTML='';
+  t.forEach(m=>{
+    const count=memberProductCount[m.name]||0;
+    const chipCls=count>2?'danger':count>1?'warn':'ok';
+    const chipTxt=count>2?'Overloaded':count>1?'Active':'Available';
+    const col=avatarColor(m.name);
+    ml.innerHTML+=`<div class="dk-row">
+      <div class="dk-avatar ${col}">${initials(m.name)}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;font-weight:600;color:#e8eaf0;margin-bottom:1px">${m.name}</div>
+        <div style="font-size:11px;color:#4a5068">${m.role} · ${m.department}</div>
+        <div class="dk-prog-track"><div class="dk-prog-fill" style="width:${Math.min(count*33,100)}%;background:${count>2?'#ef4444':count>1?'#f59e0b':'#22c55e'}" data-pct="${Math.min(count*33,100)}"></div></div>
+      </div>
+      <span class="dk-chip ${chipCls}">${count} product${count!==1?'s':''}</span>
+    </div>`;
+  });
+
+  // product map
+  const pm=document.getElementById('ta-product-map'); pm.innerHTML='';
+  p.forEach(x=>{
+    const dotCls=x.status.toLowerCase()==='pilot'?'green':x.status.toLowerCase()==='unknown'?'red':x.status.toLowerCase()==='validation'?'amber':'gray';
+    const member=t.find(m=>m.name===x.lead);
+    const col=member?avatarColor(member.name):'gray';
+    pm.innerHTML+=`<div class="dk-row">
+      <div class="dk-dot ${dotCls}"></div>
+      <div style="font-size:12px;color:#e8eaf0;flex:1">${x.name}</div>
+      ${x.lead?`<div class="dk-avatar ${col}" style="width:24px;height:24px;font-size:10px">${initials(x.lead)}</div><div style="font-size:11px;color:#7c82a0;min-width:80px">${x.lead.split(' ')[0]}</div>`:`<div style="font-size:11px;color:#ef4444;font-weight:600;min-width:90px">Unassigned</div>`}
+    </div>`;
+  });
+
+  // workload bars
+  const wl=document.getElementById('ta-workload'); wl.innerHTML='';
+  const sorted=[...t].sort((a,b)=>(memberProductCount[b.name]||0)-(memberProductCount[a.name]||0));
+  const maxCount=Math.max(...sorted.map(m=>memberProductCount[m.name]||0),1);
+  sorted.forEach(m=>{
+    const count=memberProductCount[m.name]||0;
+    const pct=Math.round((count/maxCount)*100);
+    const col=count>2?'#ef4444':count>1?'#f59e0b':'#22c55e';
+    wl.innerHTML+=`<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+      <div style="font-size:12px;color:#7c82a0;min-width:120px">${m.name.split(' ')[0]} ${m.name.split(' ')[1]||''}</div>
+      <div class="dk-bar-track"><div class="dk-bar-fill" style="width:${pct}%;background:${col}" data-pct="${pct}"></div></div>
+      <div style="font-size:11px;color:#4a5068;min-width:60px;text-align:right">${count} product${count!==1?'s':''}</div>
+    </div>`;
+  });
+
+  // products by member
+  const pl=document.getElementById('ta-prod-list'); pl.innerHTML='';
+  t.forEach(m=>{
+    const ids=(m.products||'').split(',').map(s=>s.trim()).filter(Boolean);
+    const owned=ids.map(id=>p.find(x=>x.id===id)).filter(Boolean);
+    if(!owned.length) return;
+    pl.innerHTML+=`<div style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.06)">
+      <div style="font-size:12px;font-weight:700;color:#e8eaf0;margin-bottom:6px">${m.name} <span style="color:#4a5068;font-weight:400">(${m.role})</span></div>
+      ${owned.map(x=>`<div style="display:flex;align-items:center;gap:8px;padding:4px 0"><div class="dk-dot ${x.priority.toLowerCase()==='high'?'red':x.priority.toLowerCase()==='medium'?'amber':'green'}"></div><span style="font-size:12px;color:#7c82a0">${x.name}</span><span style="margin-left:auto">${actionBadge(x.action)}</span></div>`).join('')}
+    </div>`;
+  });
+}
+
+// ── FINANCIALS ───────────────────────────────────────────
+function renderFinancials(){
+  const f=DB.financials;
+  const totalBudget=f.reduce((a,x)=>a+x.budget,0);
+  const totalSpend=f.reduce((a,x)=>a+x.spend,0);
+  const totalForecast=f.reduce((a,x)=>a+x.forecast,0);
+  const avgUtil=f.length?Math.round(f.reduce((a,x)=>a+x.utilization,0)/f.length):0;
+
+  document.getElementById('fin-kpis').innerHTML=`
+    <div class="kpi blue"><div class="kpi-label">Total Approved Budget</div><div class="kpi-val" style="font-size:20px">${fmt$(totalBudget)}</div></div>
+    <div class="kpi amber"><div class="kpi-label">Total Actual Spend</div><div class="kpi-val" style="font-size:20px">${fmt$(totalSpend)}</div></div>
+    <div class="kpi teal"><div class="kpi-label">Total Forecast</div><div class="kpi-val" style="font-size:20px">${fmt$(totalForecast)}</div></div>
+    <div class="kpi green"><div class="kpi-label">Avg Utilization</div><div class="kpi-val">${avgUtil}%</div></div>`;
+
+  // bars
+  const bars=document.getElementById('fin-bars'); bars.innerHTML='';
+  const uniq=[...new Map(f.map(x=>[x.productId,x])).values()];
+  const maxB=Math.max(...uniq.map(x=>x.budget),1);
+  uniq.forEach(x=>{
+    const bPct=Math.round((x.budget/maxB)*100);
+    const sPct=Math.round((x.spend/maxB)*100);
+    const col=x.utilization>90?'#ef4444':x.utilization>70?'#f59e0b':'#0077B6';
+    bars.innerHTML+=`<div class="fin-bar-row">
+      <div class="fin-bar-label" title="${x.productName}">${x.productName}</div>
+      <div class="fin-bar-track" style="height:12px">
+        <div class="fin-bar-approved" style="width:${bPct}%;background:#e9ecef"></div>
+        <div class="fin-bar-spend" style="width:${sPct}%;background:${col}"></div>
+      </div>
+      <div class="fin-pct">${x.utilization}%</div>
+    </div>`;
+  });
+
+  // pie chart
+  mkChart('fin-chart',{type:'doughnut',data:{labels:uniq.map(x=>x.productName),datasets:[{data:uniq.map(x=>x.spend),backgroundColor:PALETTE,borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{font:{size:10},boxWidth:12}}}}});
+
+  // table
+  const tb=document.querySelector('#fin-table tbody'); tb.innerHTML='';
+  f.forEach(x=>{
+    const vCol=x.variance>=0?'#15803d':'#b91c1c';
+    tb.innerHTML+=`<tr><td><strong>${x.productName}</strong></td><td>${fmt$(x.budget)}</td><td>${fmt$(x.spend)}</td><td>${fmt$(x.forecast)}</td><td>${x.quarter}</td>
+      <td><div style="display:flex;align-items:center;gap:6px"><div class="prog-track" style="width:60px;display:inline-block"><div class="prog-fill" style="width:${x.utilization}%;background:${x.utilization>90?'#ef4444':x.utilization>70?'#f59e0b':'#0077B6'}"></div></div>${x.utilization}%</div></td>
+      <td style="color:${vCol};font-weight:600">${x.variance>=0?'+':''}${fmt$(x.variance)}</td><td style="font-size:11px;color:#6C757D">${x.notes}</td></tr>`;
+  });
+}
+
+// ── DECISION TRIGGERS ────────────────────────────────────
+function renderDecisionTriggers(){
+  const p=DB.products; const ms=DB.milestones;
+  const critical=p.filter(x=>x.action.toLowerCase().includes('critical'));
+  const atRisk=p.filter(x=>['Partnership Gap','Schedule Risk','Review Required','Needs Assessment'].includes(x.action)&&!x.action.toLowerCase().includes('critical'));
+  const overdue=ms.filter(m=>m.status.toLowerCase()==='overdue');
+
+  document.getElementById('dt-kpis').innerHTML=`
+    <div class="kpi red"><div class="kpi-label">Critical</div><div class="kpi-val">${critical.length}</div><div class="kpi-sub">Immediate action needed</div></div>
+    <div class="kpi amber"><div class="kpi-label">At Risk</div><div class="kpi-val">${atRisk.length}</div><div class="kpi-sub">Requires attention</div></div>
+    <div class="kpi blue"><div class="kpi-label">Overdue Milestones</div><div class="kpi-val">${overdue.length}</div><div class="kpi-sub">Past due date</div></div>`;
+
+  const list=document.getElementById('dt-list'); list.innerHTML='';
+  critical.forEach(x=>{
+    list.innerHTML+=`<div class="trigger-item critical">
+      <div class="trigger-icon"><i class="fas fa-exclamation-circle"></i></div>
+      <div><div class="trigger-title">${x.name}</div>
+      <div class="trigger-meta">${x.action} · Priority: ${x.priority} · Lead: ${x.lead} · Readiness: ${x.readiness}</div>
+      <div class="trigger-action"><i class="fas fa-arrow-right"></i> Immediate escalation required — ${x.notes||'Contact team lead'}</div></div>
+    </div>`;
+  });
+  atRisk.forEach(x=>{
+    list.innerHTML+=`<div class="trigger-item high">
+      <div class="trigger-icon"><i class="fas fa-exclamation-triangle"></i></div>
+      <div><div class="trigger-title">${x.name}</div>
+      <div class="trigger-meta">${x.action} · Priority: ${x.priority} · Lead: ${x.lead}</div>
+      <div class="trigger-action"><i class="fas fa-arrow-right"></i> ${x.notes||'Review with team lead'}</div></div>
+    </div>`;
+  });
+  if(!critical.length&&!atRisk.length) list.innerHTML=`<div class="empty"><i class="fas fa-check-circle"></i><p>No decision triggers at this time.</p></div>`;
+
+  const tb=document.querySelector('#dt-milestones tbody'); tb.innerHTML='';
+  overdue.concat(ms.filter(m=>m.status.toLowerCase()==='at risk')).forEach(m=>{
+    tb.innerHTML+=`<tr><td><strong>${m.productName}</strong></td><td>${m.name}</td><td style="color:#dc2626;font-weight:600">${m.dueDate}</td><td>${msBadge(m.status)}</td><td style="font-size:12px;color:#6C757D">${m.notes||'—'}</td></tr>`;
+  });
+}
+
+// ── ANALYTICS ────────────────────────────────────────────
+function renderAnalytics(){
+  const p=DB.products; const ms=DB.milestones; const t=DB.team;
+
+  const avgComp=p.length?Math.round(p.reduce((a,x)=>a+x.completion,0)/p.length):0;
+  const highPri=p.filter(x=>x.priority.toLowerCase()==='high').length;
+  const msTotal=ms.length; const msDone=ms.filter(m=>m.status.toLowerCase()==='done').length;
+
+  document.getElementById('an-kpis').innerHTML=`
+    <div class="kpi blue"><div class="kpi-label">Avg Completion</div><div class="kpi-val">${avgComp}%</div><div class="kpi-sub">Across all products</div></div>
+    <div class="kpi red"><div class="kpi-label">High Priority</div><div class="kpi-val">${highPri}</div><div class="kpi-sub">Need close monitoring</div></div>
+    <div class="kpi green"><div class="kpi-label">Milestones Done</div><div class="kpi-val">${msDone}/${msTotal}</div><div class="kpi-sub">Completed on time</div></div>
+    <div class="kpi teal"><div class="kpi-label">Team Members</div><div class="kpi-val">${t.length}</div><div class="kpi-sub">Across all tracks</div></div>`;
+
+  // completion buckets
+  const buckets={'0-25%':0,'26-50%':0,'51-75%':0,'76-100%':0};
+  p.forEach(x=>{ const c=x.completion; if(c<=25)buckets['0-25%']++; else if(c<=50)buckets['26-50%']++; else if(c<=75)buckets['51-75%']++; else buckets['76-100%']++; });
+  mkChart('an-completion-chart',{type:'bar',data:{labels:Object.keys(buckets),datasets:[{label:'Products',data:Object.values(buckets),backgroundColor:['#ef4444','#f59e0b','#3b82f6','#22c55e'],borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{stepSize:1}}}}});
+
+  // products per team
+  const teamCounts={}; t.forEach(m=>{ teamCounts[m.name.split(' ')[0]]=(m.products||'').split(',').filter(x=>x.trim()).length; });
+  mkChart('an-team-chart',{type:'bar',data:{labels:Object.keys(teamCounts),datasets:[{label:'Products',data:Object.values(teamCounts),backgroundColor:'#0077B6',borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{stepSize:1}}}}});
+
+  // milestone status
+  const msStat={}; ms.forEach(m=>{ msStat[m.status]=(msStat[m.status]||0)+1; });
+  const msColors2={Done:'#22c55e','On Track':'#3b82f6','At Risk':'#f59e0b',Overdue:'#ef4444','Not Started':'#9ca3af',Upcoming:'#6b7280'};
+  mkChart('an-ms-chart',{type:'doughnut',data:{labels:Object.keys(msStat),datasets:[{data:Object.values(msStat),backgroundColor:Object.keys(msStat).map(s=>msColors2[s]||'#9ca3af'),borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right'}}}});
+
+  // action breakdown
+  const actCounts={}; p.forEach(x=>{ actCounts[x.action]=(actCounts[x.action]||0)+1; });
+  mkChart('an-action-chart',{type:'doughnut',data:{labels:Object.keys(actCounts),datasets:[{data:Object.values(actCounts),backgroundColor:PALETTE,borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{font:{size:10},boxWidth:12}}}}});
+}
+
+// ── RISK ANALYSIS ─────────────────────────────────────────
+function renderRiskAnalysis(){
+  const r=DB.risks;
+  const open=r.filter(x=>x.status.toLowerCase()==='open').length;
+  const critical=r.filter(x=>x.score>=9).length;
+  const high=r.filter(x=>x.score>=6&&x.score<9).length;
+  const avgScore=r.length?Math.round(r.reduce((a,x)=>a+x.score,0)/r.length*10)/10:0;
+
+  document.getElementById('ra-kpis').innerHTML=`
+    <div class="kpi red"><div class="kpi-label">Open Risks</div><div class="kpi-val">${open}</div><div class="kpi-sub">Needs mitigation</div></div>
+    <div class="kpi red"><div class="kpi-label">Critical Risks</div><div class="kpi-val">${critical}</div><div class="kpi-sub">Score ≥ 9</div></div>
+    <div class="kpi amber"><div class="kpi-label">High Risks</div><div class="kpi-val">${high}</div><div class="kpi-sub">Score 6–8</div></div>
+    <div class="kpi blue"><div class="kpi-label">Avg Risk Score</div><div class="kpi-val">${avgScore}</div><div class="kpi-sub">Portfolio average</div></div>`;
+
+  // matrix
+  const matrix=document.getElementById('ra-matrix');
+  const cells=[
+    {label:'Critical (9–10)',cls:'critical',filter:x=>x.score>=9},
+    {label:'High (6–8)',cls:'high',filter:x=>x.score>=6&&x.score<9},
+    {label:'Medium (4–5)',cls:'medium',filter:x=>x.score>=4&&x.score<6},
+    {label:'Low (1–3)',cls:'low',filter:x=>x.score<4},
+    {label:'Monitoring',cls:'medium',filter:x=>x.status.toLowerCase()==='monitoring'},
+    {label:'Closed',cls:'low',filter:x=>x.status.toLowerCase()==='closed'},
+  ];
+  matrix.innerHTML=cells.map(c=>`<div class="risk-cell ${c.cls}">
+    <div class="risk-cell-label">${c.label}</div>
+    <div class="risk-cell-items">${r.filter(c.filter).map(x=>`<div class="risk-cell-item">${x.productName.split(' ').slice(0,2).join(' ')}</div>`).join('')||'<div style="font-size:11px;opacity:.5">None</div>'}</div>
+  </div>`).join('');
+
+  // category chart
+  const catCounts={}; r.forEach(x=>{ catCounts[x.category]=(catCounts[x.category]||0)+1; });
+  mkChart('ra-chart',{type:'doughnut',data:{labels:Object.keys(catCounts),datasets:[{data:Object.values(catCounts),backgroundColor:PALETTE,borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right'}}}});
+
+  // table
+  const tb=document.querySelector('#ra-table tbody'); tb.innerHTML='';
+  [...r].sort((a,b)=>b.score-a.score).forEach(x=>{
+    const scoreCol=x.score>=9?'#b91c1c':x.score>=6?'#92400e':x.score>=4?'#856404':'#15803d';
+    tb.innerHTML+=`<tr><td><strong>${x.id}</strong></td><td>${x.productName}</td><td>${x.title}</td>
+      <td><span class="badge badge-info">${x.category}</span></td>
+      <td><span class="badge badge-${x.likelihood.toLowerCase()==='high'?'danger':x.likelihood.toLowerCase()==='medium'?'warning':'success'}">${x.likelihood}</span></td>
+      <td><span class="badge badge-${x.impact.toLowerCase()==='critical'||x.impact.toLowerCase()==='high'?'danger':x.impact.toLowerCase()==='medium'?'warning':'success'}">${x.impact}</span></td>
+      <td><strong style="color:${scoreCol}">${x.score}</strong></td>
+      <td style="font-size:12px">${x.owner}</td><td>${riskBadge(x.status)}</td></tr>`;
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// TAB SWITCH
+// ═══════════════════════════════════════════════════════
+function switchTab(name){
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById(name+'-content').classList.add('active');
+  document.getElementById('nav-'+name).classList.add('active');
+  requestAnimationFrame(()=>{ document.querySelectorAll('[data-pct]').forEach(el=>{ el.style.width=el.dataset.pct+'%'; }); });
+}
+
+// ═══════════════════════════════════════════════════════
+// BOOT with sample data
+// ═══════════════════════════════════════════════════════
+DB = SAMPLE;
+renderAll();
+</script>
+</body>
+</html>
